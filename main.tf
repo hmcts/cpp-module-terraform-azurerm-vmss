@@ -43,6 +43,11 @@ resource "azurerm_public_ip" "vmss_lb_public_ip" {
   sku                 = "Standard"
 }
 
+locals {
+  lb_frontend_name        = lower("lbint-frontend-${var.vmscaleset_name}")
+  lb_active_frontend_name = var.lb_rule_on_temporary_frontend ? "${local.lb_frontend_name}-temp" : local.lb_frontend_name
+}
+
 resource "azurerm_lb" "vmsslb" {
   count               = var.enable_load_balancer ? 1 : 0
   name                = lower("lbint-${var.vmscaleset_name}-${var.location}")
@@ -51,12 +56,39 @@ resource "azurerm_lb" "vmsslb" {
   sku                 = var.load_balancer_sku
   tags                = merge({ "ResourceName" = lower("lbint-${var.vmscaleset_name}-${var.location}") }, var.tags, )
 
-  frontend_ip_configuration {
-    name                          = lower("lbint-frontend-${var.vmscaleset_name}")
-    public_ip_address_id          = var.load_balancer_type == "public" ? azurerm_public_ip.vmss_lb_public_ip[0].id : null
-    private_ip_address_allocation = var.load_balancer_type == "private" ? var.private_ip_address_allocation : null
-    private_ip_address            = var.load_balancer_type == "private" && var.private_ip_address_allocation == "Static" ? var.lb_private_ip_address : null
-    subnet_id                     = var.load_balancer_type == "private" ? var.subnet_id : null
+  dynamic "frontend_ip_configuration" {
+    for_each = var.lb_original_frontend_enabled ? [1] : []
+    content {
+      name                          = local.lb_frontend_name
+      public_ip_address_id          = var.load_balancer_type == "public" ? azurerm_public_ip.vmss_lb_public_ip[0].id : null
+      private_ip_address_allocation = var.load_balancer_type == "private" ? var.private_ip_address_allocation : null
+      private_ip_address            = var.load_balancer_type == "private" && var.private_ip_address_allocation == "Static" ? var.lb_private_ip_address : null
+      subnet_id                     = var.load_balancer_type == "private" ? var.subnet_id : null
+      zones                         = var.load_balancer_type == "private" ? var.lb_frontend_zones : null
+    }
+  }
+
+  # Temporary frontend used while the original is recreated with zones, see README
+  dynamic "frontend_ip_configuration" {
+    for_each = var.load_balancer_type == "private" && var.lb_temporary_private_ip != null ? [1] : []
+    content {
+      name                          = "${local.lb_frontend_name}-temp"
+      private_ip_address_allocation = "Static"
+      private_ip_address            = var.lb_temporary_private_ip
+      subnet_id                     = var.subnet_id
+      zones                         = ["1", "2", "3"]
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = !var.lb_rule_on_temporary_frontend || (var.load_balancer_type == "private" && var.lb_temporary_private_ip != null)
+      error_message = "lb_rule_on_temporary_frontend requires a private LB and lb_temporary_private_ip."
+    }
+    precondition {
+      condition     = var.lb_original_frontend_enabled || var.lb_rule_on_temporary_frontend
+      error_message = "Move the rules with lb_rule_on_temporary_frontend before disabling the original frontend."
+    }
   }
 }
 
@@ -75,7 +107,7 @@ resource "azurerm_lb_nat_pool" "natpol" {
   frontend_port_start            = var.nat_pool_frontend_ports[0]
   frontend_port_end              = var.nat_pool_frontend_ports[1]
   backend_port                   = 22
-  frontend_ip_configuration_name = azurerm_lb.vmsslb.0.frontend_ip_configuration.0.name
+  frontend_ip_configuration_name = local.lb_active_frontend_name
 }
 
 resource "azurerm_lb_probe" "lbp" {
@@ -93,7 +125,7 @@ resource "azurerm_lb_rule" "lbrule" {
   protocol                       = var.load_balanced_port_list[count.index]["protocol"]
   frontend_port                  = tostring(var.load_balanced_port_list[count.index]["frontend_port"])
   backend_port                   = tostring(var.load_balanced_port_list[count.index]["backend_port"])
-  frontend_ip_configuration_name = azurerm_lb.vmsslb[0].frontend_ip_configuration.0.name
+  frontend_ip_configuration_name = local.lb_active_frontend_name
   backend_address_pool_ids       = [azurerm_lb_backend_address_pool.bepool[0].id]
 }
 

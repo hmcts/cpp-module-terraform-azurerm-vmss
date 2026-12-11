@@ -275,6 +275,30 @@ variable "lb_private_ip_address" {
   default     = null
 }
 
+variable "lb_frontend_zones" {
+  description = "Zones for the private LB frontend. Changing this on an existing frontend rebuilds the LB unless the steps in the README are followed"
+  type        = list(string)
+  default     = null
+}
+
+variable "lb_original_frontend_enabled" {
+  description = "Whether the original LB frontend exists; false only while it is recreated with zones"
+  type        = bool
+  default     = true
+}
+
+variable "lb_temporary_private_ip" {
+  description = "Free private IP for a temporary zone-redundant frontend on a private LB; null omits it"
+  type        = string
+  default     = null
+}
+
+variable "lb_rule_on_temporary_frontend" {
+  description = "Attach the LB rules and NAT pool to the temporary frontend"
+  type        = bool
+  default     = false
+}
+
 variable "enable_ip_forwarding" {
   description = "Should IP Forwarding be enabled? Defaults to false"
   default     = false

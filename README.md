@@ -1,11 +1,15 @@
 <!-- BEGIN_TF_DOCS -->
+## Requirements
 
+| Name | Version |
+|------|---------|
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | < 5.0 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | n/a |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | < 5.0 |
 | <a name="provider_random"></a> [random](#provider\_random) | n/a |
 | <a name="provider_tls"></a> [tls](#provider\_tls) | n/a |
 
@@ -57,7 +61,11 @@
 | <a name="input_instances_count"></a> [instances\_count](#input\_instances\_count) | The number of Virtual Machines in the Scale Set. | `number` | `1` | no |
 | <a name="input_isImageFromMarketPlace"></a> [isImageFromMarketPlace](#input\_isImageFromMarketPlace) | is image from market place. this will include plan block | `bool` | `false` | no |
 | <a name="input_key_vault_id"></a> [key\_vault\_id](#input\_key\_vault\_id) | Azure keyvault ID to write the secrets | `string` | `""` | no |
+| <a name="input_lb_frontend_zones"></a> [lb\_frontend\_zones](#input\_lb\_frontend\_zones) | Zones for the private LB frontend. Changing this on an existing frontend rebuilds the LB unless the steps in the README are followed | `list(string)` | `null` | no |
+| <a name="input_lb_original_frontend_enabled"></a> [lb\_original\_frontend\_enabled](#input\_lb\_original\_frontend\_enabled) | Whether the original LB frontend exists; false only while it is recreated with zones | `bool` | `true` | no |
 | <a name="input_lb_private_ip_address"></a> [lb\_private\_ip\_address](#input\_lb\_private\_ip\_address) | Private IP Address to assign to the Load Balancer. | `any` | `null` | no |
+| <a name="input_lb_rule_on_temporary_frontend"></a> [lb\_rule\_on\_temporary\_frontend](#input\_lb\_rule\_on\_temporary\_frontend) | Attach the LB rules and NAT pool to the temporary frontend | `bool` | `false` | no |
+| <a name="input_lb_temporary_private_ip"></a> [lb\_temporary\_private\_ip](#input\_lb\_temporary\_private\_ip) | Free private IP for a temporary zone-redundant frontend on a private LB; null omits it | `string` | `null` | no |
 | <a name="input_license_type"></a> [license\_type](#input\_license\_type) | Specifies the type of on-premise license which should be used for this Virtual Machine. Possible values are None, Windows\_Client and Windows\_Server. | `string` | `"None"` | no |
 | <a name="input_linux_distribution_list"></a> [linux\_distribution\_list](#input\_linux\_distribution\_list) | n/a | <pre>map(object({<br/>    publisher = string<br/>    offer     = string<br/>    sku       = string<br/>    version   = string<br/>  }))</pre> | <pre>{<br/>  "centos8": {<br/>    "offer": "CentOS",<br/>    "publisher": "OpenLogic",<br/>    "sku": "7.5",<br/>    "version": "latest"<br/>  },<br/>  "coreos": {<br/>    "offer": "CoreOS",<br/>    "publisher": "CoreOS",<br/>    "sku": "Stable",<br/>    "version": "latest"<br/>  },<br/>  "ubuntu1604": {<br/>    "offer": "UbuntuServer",<br/>    "publisher": "Canonical",<br/>    "sku": "16.04-LTS",<br/>    "version": "latest"<br/>  },<br/>  "ubuntu1804": {<br/>    "offer": "UbuntuServer",<br/>    "publisher": "Canonical",<br/>    "sku": "18.04-LTS",<br/>    "version": "latest"<br/>  }<br/>}</pre> | no |
 | <a name="input_linux_distribution_name"></a> [linux\_distribution\_name](#input\_linux\_distribution\_name) | Variable to pick an OS flavour for Linux based VMSS possible values include: centos8, ubuntu1804 | `string` | `"ubuntu1804"` | no |
@@ -104,3 +112,16 @@
 | <a name="output_load_balancer_public_ip"></a> [load\_balancer\_public\_ip](#output\_load\_balancer\_public\_ip) | n/a |
 | <a name="output_load_balancer_rules_id"></a> [load\_balancer\_rules\_id](#output\_load\_balancer\_rules\_id) | The resource ID of the Load Balancer Rule |
 <!-- END_TF_DOCS -->
+
+## Making an existing private LB frontend zone-redundant
+
+Setting `lb_frontend_zones` on an existing frontend replaces the whole LB. To keep the LB and its IP, apply these steps one at a time:
+
+1. Pin the current IP (`private_ip_address_allocation = "Static"`, `lb_private_ip_address`) and set `lb_temporary_private_ip` to a free IP in the subnet.
+2. Set `lb_rule_on_temporary_frontend = true`. The original IP stops serving traffic here.
+3. Set `lb_original_frontend_enabled = false`, then check the original IP is free with `az network vnet check-ip-address`.
+4. Remove `lb_original_frontend_enabled` and set `lb_frontend_zones = ["1", "2", "3"]`.
+5. Remove `lb_rule_on_temporary_frontend`. The original IP serves traffic again.
+6. Remove `lb_temporary_private_ip`.
+
+Target `azurerm_lb.vmsslb` and `azurerm_lb_rule.lbrule` in each apply, plus `azurerm_lb_nat_pool.natpol` if the NAT pool is enabled (not tested with a NAT pool). Check that no plan replaces the LB, and keep `lb_frontend_zones` set afterwards.

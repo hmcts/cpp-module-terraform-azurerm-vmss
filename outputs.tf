@@ -5,7 +5,12 @@ output "admin_ssh_key_public" {
 
 output "load_balancer_private_ip" {
   description = "The Private IP address allocated for load balancer"
-  value       = var.load_balancer_type == "private" ? element(concat(azurerm_lb.vmsslb.*.private_ip_address, [""]), 0) : null
+  # A static IP is returned as configured, so it doesn't switch to the temporary frontend's IP mid-migration
+  value = var.load_balancer_type != "private" ? null : (
+    var.enable_load_balancer && var.private_ip_address_allocation == "Static" && var.lb_private_ip_address != null
+    ? var.lb_private_ip_address
+    : element(concat(azurerm_lb.vmsslb.*.private_ip_address, [""]), 0)
+  )
 }
 
 output "load_balancer_nat_pool_id" {

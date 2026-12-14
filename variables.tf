@@ -235,6 +235,12 @@ variable "additional_data_disks_storage_account_type" {
   default     = "Standard_LRS"
 }
 
+variable "additional_data_disks_caching" {
+  description = "The caching mode for additional data disks. Must be None for disks larger than 4095 GB. Possible values include None, ReadOnly and ReadWrite."
+  type        = string
+  default     = "ReadWrite"
+}
+
 variable "generate_admin_ssh_key" {
   description = "Generates a secure private key and encodes it as PEM."
   default     = true

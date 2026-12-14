@@ -166,7 +166,7 @@ resource "azurerm_linux_virtual_machine_scale_set" "linux_vmss" {
     content {
       lun                  = data_disk.key
       disk_size_gb         = data_disk.value
-      caching              = "ReadWrite"
+      caching              = var.additional_data_disks_caching
       storage_account_type = var.additional_data_disks_storage_account_type
     }
   }
@@ -180,10 +180,10 @@ resource "azurerm_linux_virtual_machine_scale_set" "linux_vmss" {
   }
 
   network_interface {
-    name                          = lower("nic-${var.vmscaleset_name}")
-    primary                       = true
-    dns_servers                   = var.dns_servers
-    network_security_group_id     = var.network_security_group_id
+    name                      = lower("nic-${var.vmscaleset_name}")
+    primary                   = true
+    dns_servers               = var.dns_servers
+    network_security_group_id = var.network_security_group_id
 
     ip_configuration {
       name                                   = lower("ipconig-${var.vmscaleset_name}")

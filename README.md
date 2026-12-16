@@ -61,7 +61,7 @@
 | <a name="input_instances_count"></a> [instances\_count](#input\_instances\_count) | The number of Virtual Machines in the Scale Set. | `number` | `1` | no |
 | <a name="input_isImageFromMarketPlace"></a> [isImageFromMarketPlace](#input\_isImageFromMarketPlace) | is image from market place. this will include plan block | `bool` | `false` | no |
 | <a name="input_key_vault_id"></a> [key\_vault\_id](#input\_key\_vault\_id) | Azure keyvault ID to write the secrets | `string` | `""` | no |
-| <a name="input_lb_frontend_zones"></a> [lb\_frontend\_zones](#input\_lb\_frontend\_zones) | Zones for the private LB frontend. Changing this on an existing frontend rebuilds the LB unless the steps in the README are followed | `list(string)` | `null` | no |
+| <a name="input_lb_frontend_zones"></a> [lb\_frontend\_zones](#input\_lb\_frontend\_zones) | Zones for the private LB frontend. Set to null to omit zones. Changing this on an existing frontend rebuilds the LB unless the steps in the README are followed | `list(string)` | <pre>[<br/>  "1",<br/>  "2",<br/>  "3"<br/>]</pre> | no |
 | <a name="input_lb_original_frontend_enabled"></a> [lb\_original\_frontend\_enabled](#input\_lb\_original\_frontend\_enabled) | Whether the original LB frontend exists; false only while it is recreated with zones | `bool` | `true` | no |
 | <a name="input_lb_private_ip_address"></a> [lb\_private\_ip\_address](#input\_lb\_private\_ip\_address) | Private IP Address to assign to the Load Balancer. | `any` | `null` | no |
 | <a name="input_lb_rule_on_temporary_frontend"></a> [lb\_rule\_on\_temporary\_frontend](#input\_lb\_rule\_on\_temporary\_frontend) | Attach the LB rules and NAT pool to the temporary frontend | `bool` | `false` | no |
@@ -115,7 +115,9 @@
 
 ## Making an existing private LB frontend zone-redundant
 
-Setting `lb_frontend_zones` on an existing frontend replaces the whole LB. To keep the LB and its IP, apply these steps one at a time:
+Private LB frontends now default to zones 1, 2, and 3. This requires a Standard load balancer in a [region that supports availability zones](https://learn.microsoft.com/en-us/azure/reliability/reliability-load-balancer#requirements).
+
+If your existing private frontend has no zones, explicitly set `lb_frontend_zones = null` before upgrading to avoid an unintended LB replacement. To migrate that frontend while keeping the LB and its IP, leave the input set to `null` until step 4 and apply these steps one at a time:
 
 1. Pin the current IP (`private_ip_address_allocation = "Static"`, `lb_private_ip_address`) and set `lb_temporary_private_ip` to a free IP in the subnet.
 2. Set `lb_rule_on_temporary_frontend = true`. The original IP stops serving traffic here.

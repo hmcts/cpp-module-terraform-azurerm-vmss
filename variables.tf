@@ -276,9 +276,9 @@ variable "lb_private_ip_address" {
 }
 
 variable "lb_frontend_zones" {
-  description = "Zones for the private LB frontend. Changing this on an existing frontend rebuilds the LB unless the steps in the README are followed"
+  description = "Zones for the private LB frontend. Set to null to omit zones. Changing this on an existing frontend rebuilds the LB unless the steps in the README are followed"
   type        = list(string)
-  default     = null
+  default     = ["1", "2", "3"]
 }
 
 variable "lb_original_frontend_enabled" {
